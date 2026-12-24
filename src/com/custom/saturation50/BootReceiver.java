@@ -20,8 +20,10 @@ public class BootReceiver extends BroadcastReceiver {
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
                     .setExpedited(true)
                     .build());
+        } else if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
+            // Nothing to do: this started the new process, to which Shizuku hands its binder.
         } else if (Shizuku.pingBinder()) {
-            // SIM/carrier change or app update. If this broadcast just started the process, the binder
+            // SIM/carrier change. If this broadcast just started the process, the binder
             // is not here yet; its arrival triggers the apply in SaturationApp instead.
             PendingResult result = goAsync();
             SaturationHelper.applyAsync(context.getApplicationContext(), ok -> result.finish());

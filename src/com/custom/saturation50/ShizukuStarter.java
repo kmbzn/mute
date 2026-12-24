@@ -1,5 +1,6 @@
 package com.custom.saturation50;
 
+import android.app.KeyguardManager;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
@@ -44,6 +45,10 @@ final class ShizukuStarter {
         return Settings.Global.getInt(ctx.getContentResolver(), SaturationHelper.ADB_WIFI, 0) != 0;
     }
 
+    private static boolean isLocked(Context ctx) {
+        return ctx.getSystemService(KeyguardManager.class).isKeyguardLocked();
+    }
+
     /** Sets the value and reports whether the system kept it. */
     private static boolean setAdbWifi(Context ctx, boolean on) throws InterruptedException {
         Settings.Global.putInt(ctx.getContentResolver(), SaturationHelper.ADB_WIFI, on ? 1 : 0);
@@ -52,8 +57,9 @@ final class ShizukuStarter {
     }
 
     /**
-     * @param network identifies the current Wi-Fi connection: a job that merely runs again on the same
-     *                one does not repeat the system prompt, only an unlock does
+     * @param network identifies the current Wi-Fi connection. When the job runs again on the same one
+     *                it asks again if the phone is in use (an unlock may have been missed while the
+     *                system had the job stopped); if locked, the coming unlock asks instead.
      */
     static synchronized void start(Context ctx, Reason reason, String network) {
         try {
@@ -62,7 +68,7 @@ final class ShizukuStarter {
             String connection = boot + ":" + network;
 
             if (!isAdbWifiOn(ctx)) {
-                if (reason != Reason.UNLOCK && connection.equals(prefs(ctx).getString(KEY_ASKED_NETWORK, null))) {
+                if (reason != Reason.UNLOCK && isLocked(ctx) && connection.equals(prefs(ctx).getString(KEY_ASKED_NETWORK, null))) {
                     awaitApproval(ctx);
                     return;
                 }
