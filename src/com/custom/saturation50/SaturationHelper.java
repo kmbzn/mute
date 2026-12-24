@@ -1,5 +1,6 @@
 package com.custom.saturation50;
 
+import android.app.job.JobScheduler;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Handler;
@@ -33,12 +34,7 @@ public final class SaturationHelper {
         + " && appops set com.android.systemui PLAY_AUDIO ignore"
         + " && app_process -Djava.class.path=\"$0\" / com.custom.saturation50.ShellRunner"
         + " && cmd color_display set-saturation 50; }"
-        + " || { cmd color_display set-saturation 100; exit 1; }; "
-        // Detached, because Shizuku kills the processes of an app when that app's process ends.
-        // The pattern is anchored so that it matches old watchers, even starting ones, but not this shell.
-        + "pkill -f '^(setsid )?(app_process .*)?sat50_watch'; "
-        + "setsid app_process -Djava.class.path=\"$0\" / --nice-name=sat50_watch"
-        + " com.custom.saturation50.AudioWatcher </dev/null >/dev/null 2>&1 & exit 0";
+        + " || { cmd color_display set-saturation 100; exit 1; }";
 
     private static int run(IShizukuService service, String... cmd) throws Exception {
         IRemoteProcess proc = service.newProcess(cmd, null, null);
@@ -83,6 +79,8 @@ public final class SaturationHelper {
             }
             Handler main = new Handler(Looper.getMainLooper());
             for (Consumer<Boolean> callback : callbacks) main.post(() -> callback.accept(ok));
+            // Done until the next reboot: leave nothing scheduled that could start this app again.
+            if (ok) main.post(() -> app.getSystemService(JobScheduler.class).cancelAll());
         });
     }
 
