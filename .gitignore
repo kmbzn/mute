@@ -1,0 +1,6 @@
+out/
+libs/
+apks/
+*.keystore
+*.apk
+*.idsig
