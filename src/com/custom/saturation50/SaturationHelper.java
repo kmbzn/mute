@@ -44,6 +44,19 @@ public final class SaturationHelper {
         }
     }
 
+    /** The waiter is told the result of the next apply that finishes, on the main thread. */
+    static void addWaiter(Consumer<Boolean> waiter) {
+        synchronized (WAITING) {
+            WAITING.add(waiter);
+        }
+    }
+
+    static void removeWaiter(Consumer<Boolean> waiter) {
+        synchronized (WAITING) {
+            WAITING.remove(waiter);
+        }
+    }
+
     /** Applies everything in the background; requests made before it starts share one run. */
     public static void applyAsync(Context ctx, Consumer<Boolean> done) {
         synchronized (WAITING) {
@@ -53,14 +66,16 @@ public final class SaturationHelper {
         }
         Context app = ctx.getApplicationContext();
         EXECUTOR.execute(() -> {
-            List<Consumer<Boolean>> callbacks;
             synchronized (WAITING) {
                 queued = false;
-                callbacks = new ArrayList<>(WAITING);
-                WAITING.clear();
             }
             boolean ok = applyAll(app);
             if (ok) disableAdbWifi(app);
+            List<Consumer<Boolean>> callbacks;
+            synchronized (WAITING) {
+                callbacks = new ArrayList<>(WAITING);
+                WAITING.clear();
+            }
             Handler main = new Handler(Looper.getMainLooper());
             for (Consumer<Boolean> callback : callbacks) main.post(() -> callback.accept(ok));
         });

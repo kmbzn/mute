@@ -19,6 +19,8 @@ import rikka.shizuku.Shizuku;
  * off and showing its prompt; approving sets it to on. APPROVAL_JOB is woken by exactly that change.
  */
 final class ShizukuStarter {
+    enum Reason { WIFI, APPROVED, UNLOCK }
+
     static final int APPROVAL_JOB_ID = 5052;
     static final String SHIZUKU = "moe.shizuku.privileged.api";
 
@@ -49,15 +51,18 @@ final class ShizukuStarter {
         return isAdbWifiOn(ctx) == on;
     }
 
-    /** @param network identifies the current Wi-Fi connection, so that one is not prompted for twice */
-    static synchronized void start(Context ctx, String network) {
+    /**
+     * @param network identifies the current Wi-Fi connection: a job that merely runs again on the same
+     *                one does not repeat the system prompt, only an unlock does
+     */
+    static synchronized void start(Context ctx, Reason reason, String network) {
         try {
             if (Shizuku.pingBinder()) return;
             int boot = Settings.Global.getInt(ctx.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
             String connection = boot + ":" + network;
 
             if (!isAdbWifiOn(ctx)) {
-                if (connection.equals(prefs(ctx).getString(KEY_ASKED_NETWORK, null))) {
+                if (reason != Reason.UNLOCK && connection.equals(prefs(ctx).getString(KEY_ASKED_NETWORK, null))) {
                     awaitApproval(ctx);
                     return;
                 }
@@ -68,6 +73,11 @@ final class ShizukuStarter {
                 }
             }
 
+            // Allowed, so the pending wake-up for that is not needed (unless this is it).
+            if (reason != Reason.APPROVED) {
+                ctx.getSystemService(JobScheduler.class).cancel(APPROVAL_JOB_ID);
+            }
+
             // Enabling wireless debugging for the first time after a boot also starts mdnsd, and that
             // first port announcement gets lost: Shizuku would search forever. Announce it again.
             if (prefs(ctx).getInt(KEY_ANNOUNCED_BOOT, -1) != boot) {
@@ -76,7 +86,10 @@ final class ShizukuStarter {
                 setAdbWifi(ctx, false);
                 // Shizuku may have started meanwhile; do not leave wireless debugging on behind it.
                 if (Shizuku.pingBinder()) return;
-                if (!setAdbWifi(ctx, true)) {
+                if (reason == Reason.WIFI) {
+                    // It was accepted without a prompt just now, so it will be again: no need to check.
+                    Settings.Global.putInt(ctx.getContentResolver(), SaturationHelper.ADB_WIFI, 1);
+                } else if (!setAdbWifi(ctx, true)) {
                     // Approved without "always allow": the system asks once more.
                     awaitApproval(ctx);
                     return;
