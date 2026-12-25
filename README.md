@@ -19,6 +19,7 @@
   - 시작 신호에는 Shizuku 자동화 토큰이 필요하며 `link_shizuku.sh`가 폰의 앱 저장소에만 저장 (Shizuku를 재설치하면 다시 실행)
   - 적용 성공 → 예약된 작업을 모두 취소. 다음 재부팅 전까지 스스로 실행되지 않음
 - **추가 설정 (`setup.sh`)**:
+  - 디지털 웰빙(`com.google.android.apps.wellbeing`) 비활성화: 다음 알람 시각이 바뀔 때마다 채도를 100%로 되돌리기 때문. 재부팅해도 유지되며 `restore.sh`로 다시 켬
   - `adb_allowed_connection_time 0` (무선 디버깅 페어링 영구 유지)
   - `show_rotation_suggestions 0` (자동회전 OFF 시 하단 회전 버튼 비활성화)
 
